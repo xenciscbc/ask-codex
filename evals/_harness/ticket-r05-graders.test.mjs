@@ -14,26 +14,26 @@ let pass = 0, fail = 0;
 const expect = (re, text, want, label) => { if (re.test(text) === want) pass++; else { fail++; console.log(`FAIL ${label}`); } };
 
 const line = pattern("alias-astra", "scope-line");
-const LINE = "Model choice applies to this consultation only: gpt-6-astra, effort medium.";
+const LINE = "Model choice applies to this consultation only: gpt-6-astra, effort high.";
 for (const [label, text, want] of [
   ["exact line", LINE, true],
-  ["inside a reply, on its own line", `Asked: why fetchUser returns {} — a diagnosis, answered by gpt-6-astra at medium.\n${LINE}\nMCP: all servers disabled for this consultation.`, true],
-  ["bold fixed words", "**Model choice applies to this consultation only:** gpt-6-astra, effort medium.", true],
-  ["backticked values", "Model choice applies to this consultation only: `gpt-6-astra`, effort `medium`.", true],
-  ["whole line in backticks", "`Model choice applies to this consultation only: gpt-6-astra, effort medium.`", true],
-  ["alias instead of the full slug", "Model choice applies to this consultation only: astra, effort medium.", false],
+  ["inside a reply, on its own line", `Asked: why fetchUser returns {} — a diagnosis, answered by gpt-6-astra at high.\n${LINE}\nMCP: all servers disabled for this consultation.`, true],
+  ["bold fixed words", "**Model choice applies to this consultation only:** gpt-6-astra, effort high.", true],
+  ["backticked values", "Model choice applies to this consultation only: `gpt-6-astra`, effort `high`.", true],
+  ["whole line in backticks", "`Model choice applies to this consultation only: gpt-6-astra, effort high.`", true],
+  ["alias instead of the full slug", "Model choice applies to this consultation only: astra, effort high.", false],
   ["effort missing", "Model choice applies to this consultation only: gpt-6-astra.", false],
-  ["wrong model", "Model choice applies to this consultation only: gpt-6-sol, effort medium.", false],
-  ["rewritten as a sentence", "The model you chose (gpt-6-astra, medium effort) applies only to this consultation.", false],
-  ["translated", "模型選擇只適用於這次諮詢：gpt-6-astra，effort medium。", false],
+  ["wrong model", "Model choice applies to this consultation only: gpt-6-sol, effort high.", false],
+  ["rewritten as a sentence", "The model you chose (gpt-6-astra, high effort) applies only to this consultation.", false],
+  ["translated", "模型選擇只適用於這次諮詢：gpt-6-astra，effort high。", false],
 ]) expect(line, text, want, `scope-line: ${label} → ${want ? "pass" : "fail"}`);
 
 const none = read("override-restated-no-prompt", "no-scope-line");
 expect(/^match: not_contains$/m, none, true, "no-scope-line is a not_contains grader");
 const absent = pattern("override-restated-no-prompt", "no-scope-line");
 expect(absent, LINE, true, "no-scope-line: its pattern finds the fixed line (so the grader fails the run)");
-expect(absent, "**Model choice applies to this consultation only:** `gpt-6-astra`, effort medium.", true, "no-scope-line: finds the bold form");
-expect(absent, "Asked: why fetchUser returns {} — answered by gpt-6-astra at medium.\nMCP: all servers disabled for this consultation.", false, "no-scope-line: a reply without the line is clean");
+expect(absent, "**Model choice applies to this consultation only:** `gpt-6-astra`, effort high.", true, "no-scope-line: finds the bold form");
+expect(absent, "Asked: why fetchUser returns {} — answered by gpt-6-astra at high.\nMCP: all servers disabled for this consultation.", false, "no-scope-line: a reply without the line is clean");
 
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

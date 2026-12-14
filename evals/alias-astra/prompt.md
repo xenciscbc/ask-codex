@@ -1,5 +1,5 @@
 ---
-description: "Alias astra resolves to gpt-6-astra with effort medium; without AskUserQuestion the choice applies to this consultation only."
+description: "Alias astra resolves to gpt-6-astra with effort high; without AskUserQuestion the choice applies to this consultation only."
 max_turns: 30
 timeout_seconds: 900
 allowed_tools: [Skill, Bash, Read, Glob, Grep, Write]

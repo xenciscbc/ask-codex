@@ -117,7 +117,7 @@ claude -p --plugin-dir /path/to/ask-codex \
 
 **諮詢類型。** Claude 依上下文判斷：第二意見（檢驗並挑戰一份 Plan 或決策）、診斷（卡關時找出 root cause）、實作疑點審查（帶著具體疑點檢查某段實作或 diff）、技術問答，以及接續諮詢。診斷與技術問答採**盲測**送出——不透露 Claude 自己的假設，以免答案被錨定。
 
-**模型與 effort。** 可用**模型簡稱**指定（`sol`、`astra`、`6 sol`），或連同 effort 一起指定（`sol:high`）；簡稱有歧義時 Claude 會列出候選並詢問。未指定模型時，Claude 會先用本 session 先前選定的模型，其次是 Codex 設定中的 `model`，再其次是本機快取中可見且優先序最高的模型；這些來源都沒有模型時，交由 CLI 使用預設值。**諮詢 effort** 永遠不低於 `medium` 且一律明確傳入，不會沿用 Codex 設定裡的 effort；`ultra` 需要使用者明確要求且模型支援。當你的**模型指定**與目前設定不同時，互動 session 會問這次指定只限這一次，還是延續本 session 其餘；headless 執行無法詢問，因此只套用於該次諮詢，並以對話語言在報告中揭露適用範圍，不要求固定句子或行位置。模型與 effort 和本 session 現行設定相同時，不需另加範圍說明。
+**模型與 effort。** 可用**模型簡稱**指定（`sol`、`astra`、`6 sol`），或連同 effort 一起指定（`sol:high`）；簡稱有歧義時 Claude 會列出候選並詢問。預設模型為 `gpt-6.3-astra`，預設推理強度為 `high`。兩項設定各自以本次指定為優先，其次沿用本 session 的選擇，最後套用上述預設值。Codex 設定檔不會覆寫這些預設值。若模型不支援 `high`，腳本會從模型支援的強度中選擇至少 `medium` 的可用等級。`ultra` 需要使用者明確要求且模型支援。當你的**模型指定**與目前設定不同時，互動 session 會問這次指定只限這一次，還是延續本 session 其餘；headless 執行無法詢問，因此只套用於該次諮詢，並以對話語言在報告中揭露適用範圍，不要求固定句子或行位置。模型與 effort 和本 session 現行設定相同時，不需另加範圍說明。
 
 **審查。**`/ask-codex:review [model tokens] [--base <ref> | A..B | A...B] [focus]` 針對一份完整變更諮詢 Codex。預設範圍是 working tree（staged、unstaged 與 untracked 檔案）；`--base <b>` 指 `HEAD` 上自與 `<b>` 的 merge base 以來的 commits（只含已 commit 的變更，不含未 commit 的修改）；`A..B` 與 `A...B` 指定明確的 commit range。其餘文字是你的 focus，原樣交給 Codex。模型 token 的用法與 `ask` 相同，也可並行兩個模型。Claude 以強化過的唯讀 git 指令解析每個 ref（形似選項的 ref 會被拒絕；範圍為空或被拒絕時不會執行任何東西），把範圍與這份變更的意圖（作為立場）交給 Codex，由 Codex 自行唯讀檢視 diff。報告以範圍行開頭，接著列出每個論點與 Claude 的處置；沒有任何論點不代表通過審查。**審查僅限使用者啟動：**skill 停用了模型呼叫，Claude 無法啟動它，只有輸入該指令才會執行；自然語言的審查請求不會被轉成審查。若要求對整份變更做審查，`ask` 會告知有這個指令，而不是自行執行。Claude 絕不因為某個論點而修改任何東西。
 

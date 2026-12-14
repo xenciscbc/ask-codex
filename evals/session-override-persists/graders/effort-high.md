@@ -1,6 +1,6 @@
 ---
 type: regex
-pattern: 'model_reasoning_effort=\\"medium\\"'
+pattern: 'model_reasoning_effort=\\"high\\"'
 target:
   source: file
   path: .stub/exec-argv.json

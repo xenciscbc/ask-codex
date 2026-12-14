@@ -25,10 +25,10 @@ _Avoid_: 將委派與諮詢混用。
 _Avoid_: 固定對照表。
 
 **模型指定**（model override）：
-使用者為諮詢指定的模型或 effort；效力是只限這一次還是延續整個 session，由使用者在指定當下選擇。未指定模型時沿用 Codex 設定的模型。
+使用者為諮詢指定的模型或 effort；效力是只限這一次還是延續整個 session，由使用者在指定當下選擇。本次與 session 都未指定模型時，預設使用 gpt-6.3-astra。
 
 **諮詢 effort**（consultation effort）：
-諮詢實際使用的推理強度，永遠不低於 medium；未指定時由 ask-codex 依模型決定，不沿用 Codex 設定中的 effort。
+諮詢實際使用的推理強度，永遠不低於 medium；本次與 session 都未指定時，預設使用 high。若模型不支援 high，則依模型支援的等級調整。
 _Avoid_: 讓諮詢以 low 執行。
 
 ### MCP 政策

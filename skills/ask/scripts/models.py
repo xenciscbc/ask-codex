@@ -6,8 +6,8 @@ import re
 import tomllib
 
 LEVELS = ("none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra")
-# The only per-model defaults; matched against a slug's -/. parts. Every other model uses its listed default.
-DEFAULT_EFFORT = {"sol": "high", "astra": "medium"}
+DEFAULT_MODEL = "gpt-6.3-astra"
+DEFAULT_EFFORT = "high"
 SLUG = re.compile(r"^[A-Za-z0-9._-]+$")
 TOKEN = re.compile(r"^(?P<alias>[A-Za-z0-9._-]+(?: [A-Za-z0-9._-]+)?)(?::(?P<effort>[a-z]+))?$")
 EFFORT = re.compile(r"^[a-z]+$")
@@ -53,17 +53,16 @@ def read_listing(home):
     return sorted(listed, key=lambda m: m["priority"])
 
 
-def read_configured_model(home):
+def validate_config(home):
     path = home / "config.toml"
     if not path.exists():
-        return None
+        return
     try:
         value = tomllib.loads(path.read_text(encoding="utf-8-sig")).get("model")
     except (tomllib.TOMLDecodeError, UnicodeError):
         raise ValueError(f"Codex configuration is unreadable or malformed: {path}") from None
     if value is not None and (not isinstance(value, str) or not SLUG.fullmatch(value)):
         raise ValueError(f"Codex configuration names an invalid model: {path}")
-    return value
 
 
 def split_parts(value):
@@ -112,12 +111,8 @@ def settle_requested(requested, slug, levels):
 
 def settle_default(slug, entry):
     levels = entry["levels"] if entry else None
-    if slug:
-        for key, value in DEFAULT_EFFORT.items():
-            if key in split_parts(slug) and (levels is None or value in levels):
-                return value
-    if levels is None:
-        return "medium"
+    if levels is None or DEFAULT_EFFORT in levels:
+        return DEFAULT_EFFORT
     listed = entry["default"] if entry["default"] in LEVELS else "medium"
     target = min(max(rank(listed), rank("medium")), rank("max"))
     above = [l for l in levels if l != "ultra" and rank(l) >= target]
@@ -129,9 +124,8 @@ def settle_default(slug, entry):
     return best
 
 
-def choose(named_model, named_effort, session, listed, configured):
-    fallback = listed[0]["slug"] if listed else None
-    slug = named_model or session.get("model") or configured or fallback
+def choose(named_model, named_effort, session, listed):
+    slug = named_model or session.get("model") or DEFAULT_MODEL
     entry = next((m for m in listed if m["slug"] == slug), None)
     requested = named_effort or session.get("effort")
     if requested:
@@ -164,7 +158,7 @@ def resolve(request):
     tokens, effort, session = validate(request)
     home = codex_home()
     listed = read_listing(home) or []
-    configured = read_configured_model(home)
+    validate_config(home)
     slugs = [m["slug"] for m in listed]
     try:
         known_effort(session["effort"], "The session effort")
@@ -201,11 +195,11 @@ def resolve(request):
             named.append((found[0], token_effort or effort))
         if len(named) == 2 and named[0][0] == named[1][0]:
             raise Stop({"state": "invalid", "reason": "A parallel consultation needs two different models"})
-        choices = [choose(model, level, session, listed, configured) for model, level in named]
+        choices = [choose(model, level, session, listed) for model, level in named]
     except Stop as stop:
         return stop.result
     try:
-        base = choose(None, None, session, listed, configured)
+        base = choose(None, None, session, listed)
         baseline = {"model": base["model"], "effort": base["effort"]}
     except Stop:
         baseline = None

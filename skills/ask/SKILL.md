@@ -25,7 +25,7 @@ Write a temporary **resolve file** with the Write tool in a file-tool-readable s
 
 `python '<skill>/scripts/consult.py' resolve '<resolve-file>'`
 
-Delete the resolve file afterwards. The script reads the Codex model cache and configuration and applies every selection rule; act on its result instead of re-deriving it:
+Delete the resolve file afterwards. The script resolves model and effort independently, using the current request first, then the session choice, then the skill defaults (`gpt-6.3-astra` and `high`). Leave unspecified fields empty so the script can apply these defaults and check model support. Follow its result.
 
 - `resolved`: `models` holds one choice per token (or one default choice). Disclose every `notes` entry.
 - `ambiguous`: ask the user to pick one of `candidates` for the token at position `member` (or for the session model when `member` is `session`), then resolve again with `<chosen slug>:<effort>` (or the slug alone when `effort` is null) in its place. Without an interactive question tool, ask in your final message and stop.
@@ -58,7 +58,7 @@ Create one temporary **request file** with the Write tool in a file-tool-readabl
 
 - `project`: absolute current project directory.
 - `prompt`: the fully prepared prompt string.
-- `models`: the resolved choices, each with its `model` (full slug, or null for one default model), `effort` and `explicit_ultra`.
+- `models`: the resolved choices, each with its `model` (full slug), `effort` and `explicit_ultra`.
 - `confirmations`: an object mapping returned confirmation IDs to `allow` or `deny`. Initially empty, or containing only still-applicable decisions the user made in this session.
 
 `python '<skill>/scripts/consult.py' prepare '<request-file>' --base '<scratch-base>'`

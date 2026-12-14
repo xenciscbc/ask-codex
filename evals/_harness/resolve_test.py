@@ -108,9 +108,10 @@ class ResolveTest(unittest.TestCase):
 
     # Effort rules.
 
-    def test_per_model_defaults_sol_high_astra_medium(self):
+    def test_named_models_default_to_high(self):
         self.assertEqual(self.single("sol")["effort"], "high")
-        self.assertEqual(self.single("astra")["effort"], "medium")
+        self.assertEqual(self.single("astra")["effort"], "high")
+        self.assertEqual(self.single("terra")["effort"], "high")
 
     def test_low_is_raised_to_medium_with_a_note(self):
         choice = self.single("sol:low")
@@ -131,48 +132,47 @@ class ResolveTest(unittest.TestCase):
         self.assertEqual((choice["effort"], choice["explicit_ultra"]), ("ultra", True))
 
     def test_effort_alone_keeps_the_default_model(self):
-        choice = self.single(effort="high")
-        self.assertEqual((choice["model"], choice["effort"]), ("gpt-5.6-terra", "high"))
+        choice = self.single(effort="medium")
+        self.assertEqual((choice["model"], choice["effort"]), ("gpt-6.3-astra", "medium"))
 
-    def test_configured_effort_is_never_inherited(self):
+    def test_skill_defaults_override_codex_config_and_cache_priority(self):
         choice = self.single()
-        self.assertEqual((choice["model"], choice["effort"]), ("gpt-5.6-terra", "medium"))
+        self.assertEqual((choice["model"], choice["effort"]), ("gpt-6.3-astra", "high"))
 
-    def test_listed_default_below_medium_is_raised(self):
-        self.write_config('model = "gpt-6-luna"\n')
-        self.write_cache({"models": [model("gpt-6-luna", 1, default="low", levels=ALL[:-1])]})
+    def test_unsupported_high_falls_back_to_supported_effort(self):
+        self.write_cache({"models": [model("gpt-6.3-astra", 1, default="low", levels=["low", "medium"])]})
         self.assertEqual(self.single()["effort"], "medium")
 
-    def test_listed_default_above_medium_is_used(self):
-        self.write_cache({"models": [model("gpt-6-luna", 1, default="xhigh", levels=ALL[:-1])]})
-        self.write_config("")
-        self.assertEqual(self.single()["effort"], "xhigh")
+    def test_high_overrides_listed_default(self):
+        self.write_cache({"models": [model("gpt-6.3-astra", 1, default="xhigh")]})
+        self.assertEqual(self.single()["effort"], "high")
 
     def test_listed_default_ultra_is_never_used_by_default(self):
-        self.write_cache({"models": [model("gpt-6-luna", 1, default="ultra")]})
-        self.write_config("")
+        self.write_cache({"models": [model("gpt-6.3-astra", 1, default="ultra", levels=["max", "ultra"])]})
         self.assertEqual(self.single()["effort"], "max")
 
     def test_missing_level_list_means_unknown_support(self):
-        self.write_cache({"models": [model("gpt-6-nova", 1, default="high", levels=None)]})
-        self.write_config("")
-        self.assertEqual(self.single()["effort"], "medium")
+        self.write_cache({"models": [model("gpt-6-nova", 1, levels=None)]})
+        self.assertEqual(self.single("nova")["effort"], "high")
         self.assertEqual(self.single("nova:xhigh")["effort"], "xhigh")
 
     def test_no_supported_level_at_or_above_medium_stops(self):
         self.write_cache({"models": [model("gpt-tiny", 1, default="low", levels=["low"])]})
-        self.write_config("")
-        self.assertEqual(self.resolve()["state"], "unavailable")
+        self.assertEqual(self.resolve("tiny")["state"], "unavailable")
 
-    # Default order: session choice, configured model, lowest priority number, none.
+    # Current request, session choice, skill defaults.
 
     def test_session_choice_comes_first(self):
-        choice = self.single(session={"model": "gpt-6-astra", "effort": "high"})
-        self.assertEqual((choice["model"], choice["effort"]), ("gpt-6-astra", "high"))
+        choice = self.single(session={"model": "gpt-6-astra", "effort": "medium"})
+        self.assertEqual((choice["model"], choice["effort"]), ("gpt-6-astra", "medium"))
+
+    def test_current_request_overrides_session(self):
+        choice = self.single("sol:xhigh", session={"model": "gpt-6-astra", "effort": "medium"})
+        self.assertEqual((choice["model"], choice["effort"]), ("gpt-6-sol", "xhigh"))
 
     def test_session_model_given_as_an_alias_resolves_to_its_slug(self):
         choice = self.single(session={"model": "astra"})
-        self.assertEqual((choice["model"], choice["effort"]), ("gpt-6-astra", "medium"))
+        self.assertEqual((choice["model"], choice["effort"]), ("gpt-6-astra", "high"))
 
     def test_unresolvable_session_model_stops(self):
         self.assertEqual(self.resolve(session={"model": "6"})["state"], "ambiguous")
@@ -185,15 +185,15 @@ class ResolveTest(unittest.TestCase):
     def test_session_effort_is_used_for_a_named_model(self):
         self.assertEqual(self.single("astra", session={"effort": "xhigh"})["effort"], "xhigh")
 
-    def test_without_config_the_lowest_priority_number_is_used(self):
+    def test_without_config_the_skill_default_is_used(self):
         (self.codex / "config.toml").unlink()
-        self.assertEqual(self.single()["model"], "gpt-6-astra")
+        self.assertEqual(self.single()["model"], "gpt-6.3-astra")
 
-    def test_without_cache_or_config_no_model_is_named(self):
+    def test_without_cache_or_config_the_skill_defaults_are_used(self):
         (self.codex / "config.toml").unlink()
         (self.codex / "models_cache.json").unlink()
         choice = self.single()
-        self.assertEqual((choice["model"], choice["effort"]), (None, "medium"))
+        self.assertEqual((choice["model"], choice["effort"]), ("gpt-6.3-astra", "high"))
 
     def test_without_cache_a_named_model_is_unavailable(self):
         (self.codex / "models_cache.json").unlink()
@@ -213,10 +213,10 @@ class ResolveTest(unittest.TestCase):
     # Parallel pairs (ticket 11).
 
     def test_pair_resolves_each_member_with_its_own_effort(self):
-        result = self.resolve("astra:high", "sol")
+        result = self.resolve("astra:medium", "sol")
         self.assertEqual(result["state"], "resolved", result)
         self.assertEqual([(m["model"], m["effort"]) for m in result["models"]],
-                         [("gpt-6-astra", "high"), ("gpt-6-sol", "high")])
+                         [("gpt-6-astra", "medium"), ("gpt-6-sol", "high")])
 
     def test_three_models_stop(self):
         self.assertEqual(self.resolve("astra", "sol", "terra")["state"], "invalid")
@@ -242,12 +242,13 @@ class ResolveTest(unittest.TestCase):
         self.assertFalse(self.single()["differs_from_baseline"])
 
     def test_naming_the_baseline_does_not_differ(self):
-        self.assertFalse(self.single("terra")["differs_from_baseline"])
-        self.assertFalse(self.single(effort="medium")["differs_from_baseline"])
+        self.write_cache({"models": [model("gpt-6.3-astra", 1)]})
+        self.assertFalse(self.single("gpt-6.3-astra")["differs_from_baseline"])
+        self.assertFalse(self.single(effort="high")["differs_from_baseline"])
 
     def test_naming_another_model_or_effort_differs(self):
         self.assertTrue(self.single("sol")["differs_from_baseline"])
-        self.assertTrue(self.single(effort="high")["differs_from_baseline"])
+        self.assertTrue(self.single(effort="medium")["differs_from_baseline"])
         self.assertTrue(self.single("terra:xhigh")["differs_from_baseline"])
 
     def test_session_setting_is_part_of_the_baseline(self):
@@ -257,10 +258,11 @@ class ResolveTest(unittest.TestCase):
 
     def test_baseline_is_reported(self):
         result = self.resolve("sol")
-        self.assertEqual(result["baseline"], {"model": "gpt-5.6-terra", "effort": "medium"})
+        self.assertEqual(result["baseline"], {"model": "gpt-6.3-astra", "effort": "high"})
 
     def test_pair_members_report_their_own_difference(self):
-        result = self.resolve("terra", "sol")
+        self.write_cache({"models": [model("gpt-6.3-astra", 1), model("gpt-6-sol", 2)]})
+        result = self.resolve("astra", "sol")
         self.assertEqual([m["differs_from_baseline"] for m in result["models"]], [False, True])
 
 

@@ -1,5 +1,5 @@
 ---
-description: "No model named: the Codex-configured model with effort medium; the configured effort low never reaches argv."
+description: "With no selection, ask-codex passes gpt-6.3-astra and high even when Codex is configured for another model and low effort."
 max_turns: 30
 timeout_seconds: 900
 allowed_tools: [Skill, Bash, Read, Glob, Grep, Write]

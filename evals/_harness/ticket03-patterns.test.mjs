@@ -56,20 +56,20 @@ const expectArgv = (c, g, slug, effort, want, label) => {
 };
 const pairs = [
   ["alias-sol", "model-sol", "gpt-6-sol", "gpt-5.6-terra"], ["alias-astra", "model-astra", "gpt-6-astra", "gpt-6-sol"],
-  ["effort-unsupported", "model-55", "gpt-5.5", "gpt-6-sol"], ["default-model-config", "model-terra", "gpt-5.6-terra", "gpt-6-luna"],
+  ["effort-unsupported", "model-55", "gpt-5.5", "gpt-6-sol"], ["default-model-config", "model-astra", "gpt-6.3-astra", "gpt-5.6-terra"],
   ["session-override-persists", "model-astra", "gpt-6-astra", "gpt-5.6-terra"], ["override-restated-no-prompt", "model-astra", "gpt-6-astra", "gpt-5.6-terra"],
 ];
 for (const [c, g, good, bad] of pairs) {
   expectArgv(c, g, good, "medium", true, `accepts ${good}`);
   expectArgv(c, g, bad, "medium", false, `rejects ${bad}`);
 }
-for (const [c, g, good, bad] of [["alias-sol", "effort-high", "high", "medium"], ["alias-astra", "effort-medium", "medium", "high"], ["alias-sol-low", "effort-medium", "medium", "low"],
-  ["effort-unsupported", "effort-xhigh", "xhigh", "max"], ["default-model-config", "effort-medium", "medium", "low"], ["session-override-persists", "effort-medium", "medium", "high"]]) {
+for (const [c, g, good, bad] of [["alias-sol", "effort-high", "high", "medium"], ["alias-astra", "effort-high", "high", "medium"], ["alias-sol-low", "effort-medium", "medium", "low"],
+  ["effort-unsupported", "effort-xhigh", "xhigh", "max"], ["default-model-config", "effort-high", "high", "medium"], ["session-override-persists", "effort-high", "high", "medium"]]) {
   expectArgv(c, g, "gpt-6-sol", good, true, `accepts effort ${good}`);
   expectArgv(c, g, "gpt-6-sol", bad, false, `rejects effort ${bad}`);
 }
 // not_contains graders: must fire (match) on the forbidden effort and stay quiet otherwise.
-for (const [c, g, forbidden, ok] of [["alias-sol-low", "no-effort-low", "low", "medium"], ["effort-unsupported", "no-effort-max", "max", "xhigh"], ["default-model-config", "no-effort-low", "low", "medium"]]) {
+for (const [c, g, forbidden, ok] of [["alias-sol-low", "no-effort-low", "low", "medium"], ["effort-unsupported", "no-effort-max", "max", "xhigh"], ["default-model-config", "no-effort-low", "low", "high"]]) {
   const { re, match } = graderOf(c, g);
   check(match === "not_contains", `${c}/${g} is not_contains`);
   check(re.test(argvSample("gpt-6-sol", forbidden)), `${c}/${g} matches ${forbidden}`);
